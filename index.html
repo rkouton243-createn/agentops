@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AgentOPS Studio - Tout-en-un</title>
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #050505;
+            color: white;
+            margin: 0;
+            overflow-x: hidden;
+        }
+        .custom-audio-player::-webkit-media-controls-panel {
+            background-color: rgba(255, 255, 255, 0.1);
+        }
+        .custom-audio-player::-webkit-media-controls-current-time-display,
+        .custom-audio-player::-webkit-media-controls-time-remaining-display {
+            color: #fff;
+        }
+        @keyframes pulse-slow {
+            0%, 100% { opacity: 0.3; }
+            50% { opacity: 0.6; }
+        }
+        .animate-pulse-slow {
+            animation: pulse-slow 3s infinite;
+        }
+        select option {
+            background-color: #18181b;
+            color: white;
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        // Icons components
+        const ZapIcon = ({ size = 20, className = "" }) => (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+        );
+        const ImageIcon = ({ size = 18 }) => (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
+        );
+        const MicIcon = ({ size = 18 }) => (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+        );
+        const FileTextIcon = ({ size = 18 }) => (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><line x1="16" x2="8" y1="13" y2="13"/><line x1="16" x2="8" y1="17" y2="17"/><line x1="10" x2="8" y1="9" y2="9"/></svg>
+        );
+        const LoaderIcon = ({ size = 20, className = "" }) => (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={`animate-spin ${className}`}><line x1="12" x2="12" y1="2" y2="6"/><line x1="12" x2="12" y1="18" y2="22"/><line x1="4.93" x2="7.76" y1="4.93" y2="7.76"/><line x1="16.24" x2="19.07" y1="16.24" y2="19.07"/><line x1="2" x2="6" y1="12" y2="12"/><line x1="18" x2="22" y1="12" y2="12"/><line x1="4.93" x2="7.76" y1="19.07" y2="16.24"/><line x1="16.24" x2="19.07" y1="7.76" y2="4.93"/></svg>
+        );
+        const YoutubeIcon = ({ size = 18, className = "" }) => (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M2.5 17a24.12 24.12 0 0 1 0-10 2 2 0 0 1 2-2h15a2 2 0 0 1 2 2 24.12 24.12 0 0 1 0 10 2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2Z"/><path d="m10 15 5-3-5-3z"/></svg>
+        );
+        const DownloadIcon = ({ size = 14 }) => (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+        );
+        const VolumeIcon = ({ size = 40 }) => (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+        );
+
+        const App = () => {
+            const [view, setView] = useState('landing');
+            const [mode, setMode] = useState('transcribe');
+            const [prompt, setPrompt] = useState('');
+            const [selectedVoice, setSelectedVoice] = useState('Kore');
+            const [youtubeUrl, setYoutubeUrl] = useState('');
+            const [isGenerating, setIsGenerating] = useState(false);
+            const [transcriptionResult, setTranscriptionResult] = useState('');
+            const [generatedImageUrl, setGeneratedImageUrl] = useState(null);
+            const [generatedAudioUrl, setGeneratedAudioUrl] = useState(null);
+            const [errorMessage, setErrorMessage] = useState(null);
+            const audioRef = useRef(null);
+
+            const apiKey = ""; 
+            const YOUTUBE_API_KEY = "AIzaSyAKIHCErX02fhpResULh3aRyBQIPVwMUUE";
+
+            const voices = [
+                { id: 'Kore', label: 'Kore (M)' },
+                { id: 'Zephyr', label: 'Zephyr (F)' },
+                { id: 'Puck', label: 'Puck (M)' },
+                { id: 'Charon', label: 'Charon (M)' },
+                { id: 'Fenrir', label: 'Fenrir (M)' },
+                { id: 'Leda', label: 'Leda (F)' },
+            ];
+
+            // Auto-play audio when URL is generated
+            useEffect(() => {
+                if (generatedAudioUrl && audioRef.current) {
+                    audioRef.current.play().catch(e => console.log("Auto-play bloqué par le navigateur, lecture manuelle requise."));
+                }
+            }, [generatedAudioUrl]);
+
+            const pcmToWav = (pcmBase64, sampleRate = 24000) => {
+                try {
+                    const binaryString = window.atob(pcmBase64);
+                    const len = binaryString.length;
+                    const bytes = new Uint8Array(len);
+                    for (let i = 0; i < len; i++) {
+                        bytes[i] = binaryString.charCodeAt(i);
+                    }
+                    const buffer = bytes.buffer;
+                    const wavHeader = new ArrayBuffer(44);
+                    const view = new DataView(wavHeader);
+
+                    // RIFF identifier
+                    view.setUint32(0, 0x52494646, false); // "RIFF"
+                    view.setUint32(4, 36 + buffer.byteLength, true);
+                    view.setUint32(8, 0x57415645, false); // "WAVE"
+                    // FMT sub-chunk
+                    view.setUint32(12, 0x666d7420, false); // "fmt "
+                    view.setUint32(16, 16, true);
+                    view.setUint16(20, 1, true); // Linear PCM
+                    view.setUint16(22, 1, true); // Mono
+                    view.setUint32(24, sampleRate, true);
+                    view.setUint32(28, sampleRate * 2, true); // Byte rate
+                    view.setUint16(32, 2, true); // Block align
+                    view.setUint16(34, 16, true); // Bits per sample
+                    // Data sub-chunk
+                    view.setUint32(36, 0x64617461, false); // "data"
+                    view.setUint32(40, buffer.byteLength, true);
+
+                    const blob = new Blob([wavHeader, buffer], { type: 'audio/wav' });
+                    return URL.createObjectURL(blob);
+                } catch (e) {
+                    console.error("Erreur de conversion audio:", e);
+                    return null;
+                }
+            };
+
+            const fetchWithRetry = async (url, options, retries = 5, backoff = 1000) => {
+                try {
+                    const response = await fetch(url, options);
+                    if (!response.ok) {
+                        const errorData = await response.json().catch(() => ({}));
+                        throw new Error(errorData.error?.message || `Erreur: ${response.status}`);
+                    }
+                    return await response.json();
+                } catch (error) {
+                    if (retries > 0) {
+                        await new Promise(r => setTimeout(r, backoff));
+                        return fetchWithRetry(url, options, retries - 1, backoff * 2);
+                    }
+                    throw error;
+                }
+            };
+
+            const handleTranscribe = async () => {
+                const videoIdMatch = (url) => {
+                    const regExp = /^.*((youtu.be\/)|(v\/)|(\/u\/\w\/)|(embed\/)|(watch\?))\??v?=?([^#&?]*).*/;
+                    const match = url.match(regExp);
+                    return (match && match[7].length === 11) ? match[7] : null;
+                };
+                const id = videoIdMatch(youtubeUrl);
+                if (!id) { setErrorMessage("URL YouTube invalide."); return; }
+
+                setIsGenerating(true);
+                setErrorMessage(null);
+                setTranscriptionResult('');
+
+                try {
+                    const ytUrl = `https://www.googleapis.com/youtube/v3/videos?part=snippet&id=${id}&key=${YOUTUBE_API_KEY}`;
+                    const ytData = await fetch(ytUrl).then(res => res.json());
+                    const info = ytData.items?.[0]?.snippet;
+
+                    if (!info) throw new Error("Vidéo non trouvée.");
+
+                    const response = await fetchWithRetry(
+                        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`,
+                        {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                contents: [{ parts: [{ text: `Analyse et résume cette vidéo YouTube. Titre: ${info.title}. Description: ${info.description}` }] }],
+                                systemInstruction: { parts: [{ text: "Tu es un expert en analyse de contenu vidéo. Structure ta réponse avec un résumé clair et les points clés. Réponds en français." }] }
+                            })
+                        }
+                    );
+                    setTranscriptionResult(response.candidates?.[0]?.content?.parts?.[0]?.text || "Aucun résultat.");
+                } catch (e) { 
+                    setErrorMessage(e.message || "Échec de la transcription."); 
+                }
+                setIsGenerating(false);
+            };
+
+            const handleGenerateImage = async () => {
+                if (!prompt) return;
+                setIsGenerating(true);
+                setErrorMessage(null);
+                setGeneratedImageUrl(null);
+                try {
+                    const response = await fetchWithRetry(
+                        `https://generativelanguage.googleapis.com/v1beta/models/imagen-4.0-generate-001:predict?key=${apiKey}`,
+                        {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ instances: { prompt: prompt }, parameters: { sampleCount: 1 } })
+                        }
+                    );
+                    const b64 = response.predictions?.[0]?.bytesBase64Encoded;
+                    if (b64) setGeneratedImageUrl(`data:image/png;base64,${b64}`);
+                    else throw new Error("Aucune image générée.");
+                } catch (e) { 
+                    setErrorMessage("Échec de la génération d'image."); 
+                }
+                setIsGenerating(false);
+            };
+
+            const handleGenerateAudio = async () => {
+                if (!prompt) return;
+                setIsGenerating(true);
+                setErrorMessage(null);
+                setGeneratedAudioUrl(null);
+                try {
+                    const response = await fetchWithRetry(
+                        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${apiKey}`,
+                        {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                contents: [{ parts: [{ text: prompt }] }],
+                                generationConfig: { 
+                                    responseModalities: ["AUDIO"], 
+                                    speechConfig: { 
+                                        voiceConfig: { 
+                                            prebuiltVoiceConfig: { 
+                                                voiceName: selectedVoice 
+                                            } 
+                                        } 
+                                    } 
+                                }
+                            })
+                        }
+                    );
+                    const pcmData = response.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
+                    if (pcmData) {
+                        const url = pcmToWav(pcmData);
+                        setGeneratedAudioUrl(url);
+                    } else {
+                        throw new Error("Aucune donnée audio reçue.");
+                    }
+                } catch (e) { 
+                    setErrorMessage("Échec de la synthèse vocale."); 
+                }
+                setIsGenerating(false);
+            };
+
+            const StudioView = () => (
+                <div className="min-h-screen flex flex-col">
+                    <header className="px-8 h-20 border-b border-white/5 flex items-center justify-between sticky top-0 bg-black/80 backdrop-blur-xl z-50">
+                        <div className="flex items-center gap-4 cursor-pointer" onClick={() => setView('landing')}>
+                            <div className="w-9 h-9 bg-indigo-600 rounded-xl flex items-center justify-center"><ZapIcon className="text-white" /></div>
+                            <span className="text-lg font-black tracking-tighter uppercase italic">Studio</span>
+                        </div>
+                        <nav className="bg-zinc-900/80 p-1 rounded-full border border-white/10 flex">
+                            {[
+                                { id: 'transcribe', label: 'Transcription', icon: <FileTextIcon /> },
+                                { id: 'image', label: 'Visuels', icon: <ImageIcon /> },
+                                { id: 'audio', label: 'Vocal', icon: <MicIcon /> }
+                            ].map((m) => (
+                                <button 
+                                    key={m.id} 
+                                    onClick={() => { 
+                                        setMode(m.id); 
+                                        setErrorMessage(null); 
+                                        setTranscriptionResult(''); 
+                                        setGeneratedImageUrl(null); 
+                                        setGeneratedAudioUrl(null); 
+                                    }} 
+                                    className={`flex items-center gap-2 px-6 py-2.5 rounded-full text-[10px] font-black uppercase tracking-widest transition-all ${mode === m.id ? 'bg-white text-black' : 'text-zinc-500 hover:text-white'}`}
+                                >
+                                    {m.icon}
+                                    <span className="hidden sm:inline">{m.label}</span>
+                                </button>
+                            ))}
+                        </nav>
+                        <button onClick={() => setView('landing')} className="text-[9px] font-black uppercase tracking-widest text-zinc-500 hover:text-white transition">Quitter</button>
+                    </header>
+
+                    <main className="max-w-[1400px] mx-auto w-full grid lg:grid-cols-12 gap-8 p-8 flex-grow">
+                        <div className="lg:col-span-4 space-y-6">
+                            {errorMessage && (
+                                <div className="bg-red-500/10 border border-red-500/20 text-red-500 p-4 rounded-2xl flex items-center gap-3">
+                                    <p className="text-[10px] font-bold uppercase">{errorMessage}</p>
+                                </div>
+                            )}
+                            <div className="bg-zinc-900/30 border border-white/5 rounded-[2.5rem] p-8">
+                                <h2 className="text-[10px] font-black text-white uppercase tracking-[0.3em] mb-6">Paramètres</h2>
+                                
+                                {mode === 'transcribe' ? (
+                                    <div className="space-y-4">
+                                        <div className="relative">
+                                            <YoutubeIcon className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-600" />
+                                            <input type="text" value={youtubeUrl} onChange={(e) => setYoutubeUrl(e.target.value)} placeholder="URL YouTube..." className="w-full bg-black/50 border border-white/10 rounded-2xl py-4 pl-12 pr-6 text-xs outline-none focus:border-indigo-500" />
+                                        </div>
+                                        <button onClick={handleTranscribe} disabled={isGenerating || !youtubeUrl} className="w-full py-4 rounded-2xl bg-indigo-600 hover:bg-indigo-500 font-black text-[9px] uppercase tracking-widest disabled:opacity-50 transition">Démarrer l'analyse</button>
+                                    </div>
+                                ) : (
+                                    <div className="space-y-4">
+                                        <textarea value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder={mode === 'image' ? "Décrivez l'image que vous souhaitez créer..." : "Saisissez le texte que l'IA doit prononcer..."} className="w-full bg-black/50 border border-white/10 rounded-2xl p-6 text-xs h-32 outline-none focus:border-indigo-500 resize-none" />
+                                        
+                                        {mode === 'audio' && (
+                                            <div className="space-y-2">
+                                                <label className="text-[9px] font-black uppercase text-zinc-500 px-2 tracking-widest">Voix de l'Agent</label>
+                                                <div className="relative">
+                                                    <select 
+                                                        value={selectedVoice} 
+                                                        onChange={(e) => setSelectedVoice(e.target.value)}
+                                                        className="w-full bg-black/50 border border-white/10 rounded-xl py-3 px-4 text-xs outline-none focus:border-emerald-500 appearance-none cursor-pointer pr-10"
+                                                    >
+                                                        {voices.map(v => (
+                                                            <option key={v.id} value={v.id}>{v.label}</option>
+                                                        ))}
+                                                    </select>
+                                                    <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none opacity-50">
+                                                        <VolumeIcon size={14} />
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        )}
+
+                                        <button onClick={mode === 'image' ? handleGenerateImage : handleGenerateAudio} disabled={isGenerating || !prompt} className={`w-full py-4 rounded-2xl font-black text-[9px] uppercase tracking-widest transition shadow-xl ${mode === 'image' ? 'bg-purple-600 hover:bg-purple-500 shadow-purple-600/20' : 'bg-emerald-600 hover:bg-emerald-500 shadow-emerald-600/20'}`}>
+                                            {isGenerating ? 'Génération...' : 'Générer le contenu'}
+                                        </button>
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+
+                        <div className="lg:col-span-8">
+                            <div className="relative h-[600px] bg-zinc-900/20 border border-white/5 rounded-[3rem] flex items-center justify-center overflow-hidden">
+                                {isGenerating && (
+                                    <div className="absolute inset-0 bg-black/80 z-20 flex flex-col items-center justify-center">
+                                        <LoaderIcon className="mb-4 text-indigo-500" size={40} />
+                                        <p className="text-[9px] font-black uppercase tracking-[0.5em] animate-pulse">Traitement IA en cours...</p>
+                                    </div>
+                                )}
+                                
+                                {mode === 'transcribe' && transcriptionResult && (
+                                    <div className="w-full h-full p-10 overflow-y-auto text-sm text-zinc-300 font-medium leading-relaxed">
+                                        <div className="max-w-3xl mx-auto whitespace-pre-wrap">{transcriptionResult}</div>
+                                    </div>
+                                )}
+                                
+                                {mode === 'image' && generatedImageUrl && (
+                                    <div className="flex flex-col items-center gap-6 p-8">
+                                        <div className="relative group">
+                                            <img src={generatedImageUrl} className="max-h-[450px] object-contain rounded-2xl shadow-2xl transition duration-500 group-hover:scale-[1.02]" />
+                                            <div className="absolute inset-0 rounded-2xl ring-1 ring-white/10 pointer-events-none"></div>
+                                        </div>
+                                        <a href={generatedImageUrl} download="agentops-visual.png" className="flex items-center gap-2 text-[10px] font-bold uppercase bg-white/5 px-8 py-3 rounded-full hover:bg-white/10 transition border border-white/5"><DownloadIcon /> Enregistrer le visuel</a>
+                                    </div>
+                                )}
+                                
+                                {mode === 'audio' && generatedAudioUrl && (
+                                    <div className="flex flex-col items-center gap-10">
+                                        <div className="relative">
+                                            <div className="absolute -inset-8 bg-emerald-500/20 blur-3xl rounded-full animate-pulse-slow"></div>
+                                            <div className="w-32 h-32 bg-emerald-500/10 border border-emerald-500/20 rounded-full flex items-center justify-center text-emerald-500 relative z-10 shadow-inner">
+                                                <VolumeIcon size={50} />
+                                            </div>
+                                        </div>
+                                        <div className="space-y-6 flex flex-col items-center">
+                                            <audio ref={audioRef} src={generatedAudioUrl} controls className="bg-white/5 rounded-full custom-audio-player w-72" />
+                                            <a href={generatedAudioUrl} download="agentops-voice.wav" className="flex items-center gap-2 text-[10px] font-black uppercase bg-white/5 px-8 py-4 rounded-2xl hover:bg-white/10 transition border border-white/5"><DownloadIcon /> Télécharger le fichier WAV</a>
+                                        </div>
+                                    </div>
+                                )}
+                                
+                                {!isGenerating && !transcriptionResult && !generatedImageUrl && !generatedAudioUrl && (
+                                    <div className="text-zinc-800 text-center select-none">
+                                        <ZapIcon size={80} className="mx-auto opacity-20" />
+                                        <p className="text-[10px] uppercase font-black tracking-widest mt-6 opacity-40">Attente de configuration</p>
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+                    </main>
+                </div>
+            );
+
+            const LandingView = () => (
+                <div className="bg-[#050505] text-white pt-40 px-6 min-h-screen relative overflow-hidden">
+                    <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[800px] h-[400px] bg-indigo-600/10 blur-[120px] rounded-full pointer-events-none"></div>
+                    <nav className="fixed top-0 w-full z-50 border-b border-white/5 bg-black/60 backdrop-blur-xl h-20 flex items-center justify-between px-8">
+                        <div className="flex items-center gap-3">
+                            <div className="w-9 h-9 bg-indigo-600 rounded-xl flex items-center justify-center shadow-indigo-500/20 shadow-lg"><ZapIcon className="text-white" /></div>
+                            <span className="font-black tracking-tighter text-xl uppercase italic">AgentOPS</span>
+                        </div>
+                        <button onClick={() => setView('studio')} className="bg-white text-black px-8 py-3 rounded-full text-[10px] font-black uppercase tracking-widest hover:scale-105 active:scale-95 transition">Accéder au Studio</button>
+                    </nav>
+                    <div className="max-w-6xl mx-auto text-center relative z-10">
+                        <div className="inline-block border border-indigo-500/30 bg-indigo-500/5 px-4 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest text-indigo-400 mb-8">
+                            Nouveauté : Intelligence Multimodale
+                        </div>
+                        <h1 className="text-5xl md:text-8xl font-black tracking-tighter mb-8 leading-[0.9]">
+                            Transformez <span className="text-transparent bg-clip-text bg-gradient-to-b from-white to-zinc-500">YouTube</span><br/> 
+                            en <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 to-purple-400 italic font-serif">Actifs Digitaux.</span>
+                        </h1>
+                        <p className="text-lg md:text-xl text-zinc-400 max-w-2xl mx-auto mb-12 font-medium">
+                            Une suite d'outils automatisée pour extraire l'essence des vidéos, générer des visuels promotionnels et créer des voix-off synthétiques professionnelles.
+                        </p>
+                        <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
+                            <button onClick={() => setView('studio')} className="bg-indigo-600 px-12 py-6 rounded-2xl font-black text-sm uppercase tracking-widest hover:bg-indigo-500 transition-all shadow-2xl shadow-indigo-600/40 w-full sm:w-auto">Démarrer maintenant</button>
+                            <a href="#" className="px-10 py-6 rounded-2xl font-black text-[10px] uppercase tracking-widest text-zinc-500 hover:text-white transition w-full sm:w-auto">Consulter la doc</a>
+                        </div>
+                    </div>
+                </div>
+            );
+
+            return view === 'landing' ? <LandingView /> : <StudioView />;
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
